@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1392 — Cryo-Micrometer Vault</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="vault-badge" id="hudVault">VAULT 01 / 04</span>
+        <span class="hud-title">CRYO-MICROMETER</span>
+      </div>
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">MOVES</span>
+          <span class="metric-value" id="hudMoves">8</span>
+        </div>
+        <div class="metric refund">
+          <span class="metric-label">REFUNDED</span>
+          <span class="metric-value" id="hudRefunds">0</span>
+        </div>
+        <div class="metric match">
+          <span class="metric-label">MATCHED</span>
+          <span class="metric-value" id="hudMatched">0/2</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="btnRelease" class="btn btn-primary" disabled>RELEASE MARBLE</button>
+        <button id="btnReset" class="btn btn-secondary" disabled>RESET VAULT</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="1120" height="620"></canvas>
+
+      <div id="overlay" class="overlay visible">
+        <div class="overlay-card">
+          <div class="eyebrow">CRYOGENIC STORAGE ARRAY // G1392</div>
+          <h1 id="overlayTitle">CRYO-MICROMETER</h1>
+          <p id="overlayText">
+            Dial the brass screw-thimbles across frost-valve micrometer arrays to align narrow cryogenic bridges for the rolling marble.
+            Every step costs <strong>1 move</strong> — exact calibration matches <strong>refund the step</strong>. Avoid brittle frost fractures.
+          </p>
+          <div class="controls-hint">
+            <span><strong>Click / Drag</strong> thimble drums</span>
+            <span><strong>- / +</strong> buttons for fine ticks</span>
+            <span><strong>Space</strong> to release marble</span>
+          </div>
+          <button id="btnStart" class="btn btn-start">START SIMULATION</button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
