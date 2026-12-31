@@ -430,6 +430,8 @@
 
   function failVault(reason) {
     state = "lost";
+    updateHud();
+    hudFrozen = true;
     marble.active = false;
     shakeTimer = 0.32;
     spawnParticles(marble.x, marble.y, 24, "#ff6b7a", 160);
@@ -1080,8 +1082,13 @@
   });
 
   window.addEventListener("keydown", (evt) => {
-    if (state !== "playing") return;
     if (evt.repeat) return;
+    if (evt.code === "KeyR" && state !== "title") {
+      evt.preventDefault();
+      resetCurrentVault();
+      return;
+    }
+    if (state !== "playing") return;
     heldKeys.add(evt.code);
 
     if (evt.code === "ArrowLeft" || evt.code === "KeyA") {
