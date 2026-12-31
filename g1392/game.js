@@ -1244,12 +1244,16 @@
     draggingValve = null;
   });
 
+  canvas.addEventListener("pointercancel", () => {
+    draggingValve = null;
+  });
+
   btnRelease.addEventListener("click", () => performAction("releaseMarble"));
   btnMute.addEventListener("click", toggleMute);
   btnReset.addEventListener("click", resetCurrentVault);
   btnFooterRetry.addEventListener("click", resetCurrentVault);
 
-  btnStart.addEventListener("click", () => {
+  function startOrAdvance() {
     overlay.classList.remove("visible");
     if (state === "won" && vaultIndex + 1 < VAULTS.length) {
       loadVault(vaultIndex + 1);
@@ -1258,12 +1262,20 @@
     } else {
       loadVault(0);
     }
-  });
+    btnStart.blur();
+  }
+
+  btnStart.addEventListener("click", startOrAdvance);
 
   window.addEventListener("keydown", (evt) => {
     if (evt.repeat) return;
     if (evt.code === "KeyM") {
       toggleMute();
+      return;
+    }
+    if (overlay.classList.contains("visible") && (evt.code === "Enter" || evt.code === "Space")) {
+      evt.preventDefault();
+      startOrAdvance();
       return;
     }
     if (evt.code === "KeyR" && state !== "title") {
