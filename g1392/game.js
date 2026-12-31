@@ -190,6 +190,10 @@
     }
   ];
 
+  const reducedMotion = Boolean(
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
   // Runtime state
   let state = "title";
   let vaultIndex = 0;
@@ -218,6 +222,8 @@
   let resultShown = false;
   let lastTs = 0;
   let shakeTimer = 0;
+  let invalidCueTimer = 0;
+  let invalidValveId = null;
 
   for (let i = 0; i < 36; i++) {
     frostMotes.push({
@@ -391,9 +397,16 @@
   function adjustValve(valve, delta) {
     if (state !== "playing") return;
     const next = Math.max(valve.min, Math.min(valve.max, valve.value + delta));
-    if (next === valve.value) return;
+    if (next === valve.value) {
+      invalidValveId = valve.id;
+      invalidCueTimer = 0.35;
+      showToast(`${valve.label} limit reached (${valve.value.toFixed(2)} mm)`, "warn");
+      return;
+    }
 
     if (moves <= 0) {
+      invalidValveId = valve.id;
+      invalidCueTimer = 0.35;
       showToast("Move budget exhausted — release marble or retry vault.", "warn");
       return;
     }
@@ -430,6 +443,10 @@
     if (state !== "playing") return;
     if (!canReleaseByClearance) {
       const blocked = valves.find(v => !v.clearanceOk);
+      if (blocked) {
+        invalidValveId = blocked.id;
+        invalidCueTimer = 0.45;
+      }
       const label = blocked ? `${blocked.label} (${blocked.railClearance.toFixed(0)} < ${(marble.r * 2).toFixed(0)} mm)` : "rail";
       showToast(`Clearance blocked at ${label} — dial closer to target!`, "warn");
       return;
@@ -528,6 +545,10 @@
       updateHud();
     }
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (invalidCueTimer > 0) {
+      invalidCueTimer = Math.max(0, invalidCueTimer - dt);
+      if (invalidCueTimer === 0) invalidValveId = null;
+    }
 
     if (toastTimer > 0) {
       toastTimer -= dt;
@@ -546,8 +567,10 @@
     let allClear = true;
     for (const v of valves) {
       const targetY = v.bridge.baseY + v.value * v.bridge.stepY;
-      v.bridgeY += (targetY - v.bridgeY) * Math.min(1, dt * 11);
-      v.visualValue += (v.value - v.visualValue) * Math.min(1, dt * 14);
+      const lerp = reducedMotion ? 1 : Math.min(1, dt * 11);
+      const vLerp = reducedMotion ? 1 : Math.min(1, dt * 14);
+      v.bridgeY += (targetY - v.bridgeY) * lerp;
+      v.visualValue += (v.value - v.visualValue) * vLerp;
       // Compare rail clearance against marble diameter (tutorial & level 1 constraint)
       v.railClearance = Math.max(0, 24 - Math.abs(v.value - v.target) * 3);
       v.clearanceOk = v.railClearance >= marbleDiameter;
@@ -889,13 +912,22 @@
     const matched = v.value === v.target;
     const isSelected = selectedValveId === v.id && !matched;
     const inFracture = v.value === v.fractureAt;
-    const stateLabel = matched ? "COMPLETED" : isSelected ? "SELECTED" : "IDLE";
+    const isInvalid = invalidCueTimer > 0 && invalidValveId === v.id;
+    const joltX = (isInvalid && !reducedMotion) ? Math.sin(invalidCueTimer * 48) * 3.5 : 0;
+    const stateLabel = isInvalid ? "INVALID" : matched ? "COMPLETED" : isSelected ? "SELECTED" : "IDLE";
 
-    // Subtle selection aura behind the brass drum
-    if (isSelected || matched) {
+    ctx.save();
+    if (joltX) ctx.translate(joltX, 0);
+
+    // Distinct success outline (emerald), selection aura (cyan), or invalid-action cue (crimson)
+    if (isInvalid || isSelected || matched) {
       ctx.save();
-      ctx.strokeStyle = matched ? "rgba(94, 242, 182, 0.45)" : "rgba(139, 233, 253, 0.55)";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = isInvalid
+        ? "rgba(255, 107, 122, 0.9)"
+        : matched
+          ? "rgba(94, 242, 182, 0.72)"
+          : "rgba(139, 233, 253, 0.55)";
+      ctx.lineWidth = isInvalid ? 3.5 : matched ? 3.2 : 4;
       ctx.beginPath();
       ctx.roundRect(cx - drumW / 2 - 4, cy - drumH / 2 - 4, drumW + 8, drumH + 8, 10);
       ctx.stroke();
@@ -987,6 +1019,7 @@
     hitZones.push({ type: "minus", valve: v, rect: minusRect });
     hitZones.push({ type: "plus", valve: v, rect: plusRect });
     hitZones.push({ type: "drum", valve: v, rect: { x: x0, y: y0, w: drumW, h: drumH } });
+    ctx.restore();
   }
 
   function drawMarble() {
@@ -1031,7 +1064,7 @@
   function render() {
     hitZones = [];
     ctx.save();
-    if (shakeTimer > 0) {
+    if (shakeTimer > 0 && !reducedMotion) {
       const mag = shakeTimer * 16;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
