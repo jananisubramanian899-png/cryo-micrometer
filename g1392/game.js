@@ -23,7 +23,9 @@
   // Vault definitions laid out for the 960x540 logical coordinate space
   const VAULTS = [
     {
-      name: "CRYO-CELL 01",
+      name: "TUTORIAL // CELL 01",
+      isTutorial: true,
+      hazardsActive: false,
       moves: 7,
       spawn: { x: 102, y: 136 },
       goal: { x: 852, y: 238, r: 24 },
@@ -256,7 +258,8 @@
     moves = v.moves;
     refunds = 0;
     platforms = v.platforms.map(p => ({ ...p }));
-    fractures = v.fractures.map(f => ({ ...f, broken: false }));
+    const hazardsActive = v.hazardsActive !== false;
+    fractures = v.fractures.map(f => ({ ...f, broken: false, active: hazardsActive }));
     goal = { ...v.goal };
     valves = v.valves.map(val => ({
       ...val,
@@ -432,8 +435,8 @@
       }
 
       for (const f of fractures) {
-        if (!f.broken &&
-            marble.x + marble.r > f.x &&
+        if (!f.active || f.broken) continue;
+        if (marble.x + marble.r > f.x &&
             marble.x - marble.r < f.x + f.w &&
             marble.y + marble.r > f.y &&
             marble.y - marble.r < f.y + f.h) {
@@ -455,15 +458,25 @@
   }
 
   function drawBackground() {
+    // Low-contrast deep cryo vault backdrop so brass & illuminated bridges pop forward
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#081c29");
-    grad.addColorStop(0.64, "#06141e");
-    grad.addColorStop(1, "#091b27");
+    grad.addColorStop(0, "#040d15");
+    grad.addColorStop(0.64, "#05111b");
+    grad.addColorStop(1, "#061520");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle blueprint grid inside vault chamber
-    ctx.strokeStyle = "rgba(139, 233, 253, 0.055)";
+    // Subtle vertical vault ribs & distant cryo pipe silhouettes
+    ctx.fillStyle = "rgba(18, 46, 66, 0.28)";
+    for (let x = 90; x < W; x += 190) {
+      ctx.fillRect(x, 0, 26, CONSOLE_Y);
+    }
+    ctx.fillStyle = "rgba(22, 58, 82, 0.22)";
+    ctx.fillRect(0, 56, W, 14);
+    ctx.fillRect(0, 316, W, 10);
+
+    // Faint blueprint grid inside vault chamber
+    ctx.strokeStyle = "rgba(120, 198, 224, 0.038)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += 32) {
       ctx.beginPath();
@@ -479,26 +492,29 @@
     }
 
     for (const m of frostMotes) {
-      ctx.fillStyle = `rgba(182, 245, 255, ${m.a})`;
+      ctx.fillStyle = `rgba(170, 230, 248, ${m.a * 0.7})`;
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Console deck
-    ctx.fillStyle = "rgba(8, 22, 33, 0.96)";
+    ctx.fillStyle = "rgba(7, 19, 29, 0.98)";
     ctx.fillRect(0, CONSOLE_Y, W, H - CONSOLE_Y);
-    ctx.strokeStyle = "rgba(139, 233, 253, 0.28)";
+    ctx.strokeStyle = "rgba(139, 233, 253, 0.32)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, CONSOLE_Y);
     ctx.lineTo(W, CONSOLE_Y);
     ctx.stroke();
 
-    ctx.fillStyle = "rgba(139, 233, 253, 0.65)";
+    ctx.fillStyle = "rgba(139, 233, 253, 0.7)";
     ctx.font = "700 10px 'Segoe UI', sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("FROST-VALVE MICROMETER ARRAY  //  960×540 LOGICAL FIELD", 22, CONSOLE_Y + 18);
+    const modeLabel = VAULTS[vaultIndex].isTutorial
+      ? "TUTORIAL ROOM: ALIGN BRIDGES  //  HAZARDS INACTIVE"
+      : "FROST-VALVE MICROMETER ARRAY  //  960×540 LOGICAL FIELD";
+    ctx.fillText(modeLabel, 22, CONSOLE_Y + 18);
   }
 
   function drawPlatform(p, isBridge = false, matched = false, fractured = false) {
@@ -548,26 +564,93 @@
     for (const f of fractures) {
       if (f.broken) continue;
       ctx.save();
-      ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
-      ctx.strokeStyle = "#ff6b7a";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(f.x, f.y, f.w, f.h);
-      ctx.strokeRect(f.x, f.y, f.w, f.h);
+      if (!f.active) {
+        // Inactive tutorial hazard: muted cool slate so player sees it without pressure
+        ctx.fillStyle = "rgba(92, 130, 152, 0.14)";
+        ctx.strokeStyle = "rgba(126, 163, 184, 0.4)";
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+        ctx.strokeRect(f.x, f.y, f.w, f.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(126, 163, 184, 0.65)";
+        ctx.font = "700 8px 'Consolas', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("HAZARD OFFLINE", f.x + f.w / 2, f.y + f.h + 10);
+      } else {
+        ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
+        ctx.strokeStyle = "#ff6b7a";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+        ctx.strokeRect(f.x, f.y, f.w, f.h);
 
-      ctx.beginPath();
-      ctx.moveTo(f.x + 5, f.y + f.h * 0.5);
-      ctx.lineTo(f.x + f.w * 0.28, f.y + 2);
-      ctx.lineTo(f.x + f.w * 0.52, f.y + f.h - 2);
-      ctx.lineTo(f.x + f.w * 0.78, f.y + 2);
-      ctx.lineTo(f.x + f.w - 5, f.y + f.h * 0.55);
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(f.x + 5, f.y + f.h * 0.5);
+        ctx.lineTo(f.x + f.w * 0.28, f.y + 2);
+        ctx.lineTo(f.x + f.w * 0.52, f.y + f.h - 2);
+        ctx.lineTo(f.x + f.w * 0.78, f.y + 2);
+        ctx.lineTo(f.x + f.w - 5, f.y + f.h * 0.55);
+        ctx.stroke();
 
-      ctx.fillStyle = "rgba(255, 148, 158, 0.85)";
-      ctx.font = "700 9px 'Consolas', monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("FRACTURE", f.x + f.w / 2, f.y + f.h + 11);
+        ctx.fillStyle = "rgba(255, 148, 158, 0.85)";
+        ctx.font = "700 9px 'Consolas', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("FRACTURE", f.x + f.w / 2, f.y + f.h + 11);
+      }
       ctx.restore();
     }
+  }
+
+  function drawTutorialHint() {
+    if (!VAULTS[vaultIndex].isTutorial || state !== "playing") return;
+    const vA = valves[0];
+    const allMatched = valves.every(v => v.value === v.target);
+    const pulse = 0.78 + 0.22 * Math.sin(simTime * 5);
+
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.textAlign = "center";
+    ctx.font = "700 10px 'Segoe UI', sans-serif";
+
+    if (allMatched) {
+      const text = "COMMIT: PRESS SPACE OR RELEASE MARBLE";
+      const bx = W / 2;
+      const by = 46;
+      ctx.fillStyle = "rgba(20, 77, 65, 0.92)";
+      ctx.strokeStyle = "#5ef2b6";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 138, by - 14, 276, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#d6ffef";
+      ctx.fillText(text, bx, by + 2);
+    } else if (vA && vA.value !== vA.target) {
+      const bx = vA.panelX;
+      const by = vA.panelY - 14;
+      ctx.fillStyle = "rgba(16, 48, 66, 0.92)";
+      ctx.strokeStyle = "#e0b467";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 96, by - 13, 192, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffe6b3";
+      ctx.fillText("1. CLICK + OR DRAG TO MATCH", bx, by + 2);
+    } else if (valves[1] && valves[1].value !== valves[1].target) {
+      const bx = valves[1].panelX;
+      const by = valves[1].panelY - 14;
+      ctx.fillStyle = "rgba(16, 48, 66, 0.92)";
+      ctx.strokeStyle = "#5ef2b6";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 96, by - 13, 192, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#d6ffef";
+      ctx.fillText("2. NOW ALIGN VALVE B", bx, by + 2);
+    }
+    ctx.restore();
   }
 
   function drawGoal() {
@@ -763,6 +846,7 @@
     drawMarble();
     drawParticles();
     for (const v of valves) drawMicrometer(v);
+    drawTutorialHint();
 
     ctx.restore();
   }
