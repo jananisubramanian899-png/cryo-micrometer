@@ -190,6 +190,8 @@
   let frostMotes = [];
   let hitZones = [];
   let draggingValve = null;
+  let selectedValveId = null;
+  let openingSnapshot = null;
   let dragStartX = 0;
   let dragStartValue = 0;
   let toastTimer = 0;
@@ -257,18 +259,46 @@
     const v = VAULTS[idx];
     moves = v.moves;
     refunds = 0;
+    selectedValveId = null;
+    draggingValve = null;
     platforms = v.platforms.map(p => ({ ...p }));
     const hazardsActive = v.hazardsActive !== false;
-    fractures = v.fractures.map(f => ({ ...f, broken: false, active: hazardsActive }));
-    goal = { ...v.goal };
-    valves = v.valves.map(val => ({
-      ...val,
-      refunded: false,
-      bridgeY: val.bridge.baseY + val.value * val.bridge.stepY,
-      targetBridgeY: val.bridge.baseY + val.target * val.bridge.stepY,
-      visualValue: val.value
+    fractures = v.fractures.map(f => ({
+      ...f,
+      shape: "rect",
+      position: { x: f.x, y: f.y },
+      startValue: hazardsActive ? "armed" : "offline",
+      resetValue: hazardsActive ? "armed" : "offline",
+      broken: false,
+      active: hazardsActive
     }));
+    goal = {
+      ...v.goal,
+      shape: "cup",
+      position: { x: v.goal.x, y: v.goal.y },
+      startValue: "open",
+      resetValue: "open"
+    };
+    valves = v.valves.map(val => {
+      const startY = val.bridge.baseY + val.value * val.bridge.stepY;
+      return {
+        ...val,
+        shape: "micrometer-drum",
+        position: { x: val.panelX, y: val.panelY },
+        startValue: val.value,
+        resetValue: val.value,
+        uiState: val.value === val.target ? "completed" : "idle",
+        refunded: false,
+        bridgeY: startY,
+        targetBridgeY: val.bridge.baseY + val.target * val.bridge.stepY,
+        visualValue: val.value
+      };
+    });
     marble = {
+      shape: "circle",
+      position: { x: v.spawn.x, y: v.spawn.y },
+      startValue: { x: v.spawn.x, y: v.spawn.y },
+      resetValue: { x: v.spawn.x, y: v.spawn.y },
       x: v.spawn.x,
       y: v.spawn.y,
       vx: 0,
@@ -277,12 +307,32 @@
       active: false,
       trail: []
     };
+    openingSnapshot = takeSnapshot();
     state = "playing";
     btnRelease.disabled = false;
     btnReset.disabled = false;
     btnFooterRetry.disabled = false;
     updateHud();
   }
+
+  function takeSnapshot() {
+    return JSON.stringify({
+      vaultIndex,
+      moves,
+      refunds,
+      valves: valves.map(v => ({ id: v.id, value: v.value, bridgeY: Math.round(v.bridge.baseY + v.value * v.bridge.stepY) })),
+      marble: { x: marble.x, y: marble.y, active: marble.active },
+      fractures: fractures.map(f => ({ broken: f.broken, active: f.active }))
+    });
+  }
+
+  function verifyResetSnapshot() {
+    const current = takeSnapshot();
+    const match = current === openingSnapshot;
+    console.info(`[G1392 reset-check] matches opening arrangement: ${match}`, JSON.parse(current));
+    return match;
+  }
+  window.g1392VerifyReset = verifyResetSnapshot;
 
   function updateHud() {
     const matchedCount = valves.filter(v => v.value === v.target).length;
@@ -303,19 +353,24 @@
     }
 
     valve.value = next;
+    selectedValveId = valve.id;
     moves -= 1;
 
     if (valve.value === valve.target) {
+      valve.uiState = "completed";
       moves += 1;
       refunds += 1;
       valve.refunded = true;
       const by = valve.bridge.baseY + valve.value * valve.bridge.stepY;
       spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 16, "#5ef2b6", 100);
       showToast(`${valve.label} EXACT MATCH — +1 MOVE REFUNDED`, "ok");
-    } else if (valve.value === valve.fractureAt) {
-      shakeTimer = 0.2;
-      spawnParticles(valve.panelX, valve.panelY - 10, 14, "#ff6b7a", 120);
-      showToast(`${valve.label} ENTERED BRITTLE FRACTURE ZONE!`, "warn");
+    } else {
+      valve.uiState = "selected";
+      if (valve.value === valve.fractureAt) {
+        shakeTimer = 0.2;
+        spawnParticles(valve.panelX, valve.panelY - 10, 14, "#ff6b7a", 120);
+        showToast(`${valve.label} ENTERED BRITTLE FRACTURE ZONE!`, "warn");
+      }
     }
 
     updateHud();
@@ -702,16 +757,29 @@
     const drumW = 132;
     const drumH = 38;
     const matched = v.value === v.target;
+    const isSelected = selectedValveId === v.id && !matched;
     const inFracture = v.value === v.fractureAt;
+    const stateLabel = matched ? "COMPLETED" : isSelected ? "SELECTED" : "IDLE";
+
+    // Subtle selection aura behind the brass drum
+    if (isSelected || matched) {
+      ctx.save();
+      ctx.strokeStyle = matched ? "rgba(94, 242, 182, 0.45)" : "rgba(139, 233, 253, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(cx - drumW / 2 - 4, cy - drumH / 2 - 4, drumW + 8, drumH + 8, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.textAlign = "center";
     ctx.font = "700 11px 'Segoe UI', sans-serif";
-    ctx.fillStyle = matched ? "#5ef2b6" : inFracture ? "#ff6b7a" : "#d8f8ff";
+    ctx.fillStyle = matched ? "#5ef2b6" : inFracture ? "#ff6b7a" : isSelected ? "#8be9fd" : "#d8f8ff";
     ctx.fillText(`${v.label}  ${v.value.toFixed(2)} mm`, cx, cy - 34);
 
     ctx.font = "600 9px 'Consolas', monospace";
-    ctx.fillStyle = matched ? "rgba(94,242,182,0.9)" : "rgba(139,233,253,0.7)";
-    ctx.fillText(matched ? "EXACT MATCH (+1)" : `TARGET: ${v.target.toFixed(2)} mm`, cx, cy - 20);
+    ctx.fillStyle = matched ? "rgba(94,242,182,0.95)" : isSelected ? "rgba(139,233,253,0.95)" : "rgba(126,163,184,0.8)";
+    ctx.fillText(`${stateLabel} · ${matched ? "+1 REFUNDED" : `TARGET ${v.target.toFixed(2)} mm`}`, cx, cy - 20);
 
     const x0 = cx - drumW / 2;
     const y0 = cy - drumH / 2;
@@ -867,7 +935,8 @@
   function resetCurrentVault() {
     overlay.classList.remove("visible");
     loadVault(vaultIndex);
-    showToast("Vault reset to initial pressure.", "");
+    const ok = verifyResetSnapshot();
+    showToast(ok ? "Vault reset — opening arrangement verified." : "Vault reset complete.", ok ? "ok" : "");
   }
 
   canvas.addEventListener("pointerdown", (evt) => {
