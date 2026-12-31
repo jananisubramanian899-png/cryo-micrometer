@@ -192,6 +192,7 @@
   let draggingValve = null;
   let selectedValveId = null;
   let openingSnapshot = null;
+  const heldKeys = new Set();
   let dragStartX = 0;
   let dragStartValue = 0;
   let toastTimer = 0;
@@ -307,6 +308,7 @@
       active: false,
       trail: []
     };
+    if (valves.length > 0) selectedValveId = valves[0].id;
     openingSnapshot = takeSnapshot();
     state = "playing";
     btnRelease.disabled = false;
@@ -939,17 +941,56 @@
     showToast(ok ? "Vault reset — opening arrangement verified." : "Vault reset complete.", ok ? "ok" : "");
   }
 
+  function getSelectedValve() {
+    return valves.find(v => v.id === selectedValveId) || valves[0] || null;
+  }
+
+  // Unified action dispatcher shared by both pointer and keyboard inputs
+  function performAction(action, payload) {
+    if (state !== "playing") return;
+    if (action === "selectValve") {
+      const target = typeof payload === "number"
+        ? valves[payload]
+        : valves.find(v => v.id === payload);
+      if (target) {
+        selectedValveId = target.id;
+        showToast(`${target.label} selected`, "");
+      }
+      return;
+    }
+    if (action === "cycleValve") {
+      if (!valves.length) return;
+      const curIdx = Math.max(0, valves.findIndex(v => v.id === selectedValveId));
+      const next = valves[(curIdx + 1) % valves.length];
+      selectedValveId = next.id;
+      showToast(`${next.label} selected`, "");
+      return;
+    }
+    if (action === "turnTick") {
+      const valve = (payload && payload.valve) ? payload.valve : getSelectedValve();
+      const delta = (payload && typeof payload.delta === "number") ? payload.delta : payload;
+      if (valve && (delta === 1 || delta === -1)) {
+        adjustValve(valve, delta);
+      }
+      return;
+    }
+    if (action === "releaseMarble") {
+      releaseMarble();
+    }
+  }
+
   canvas.addEventListener("pointerdown", (evt) => {
     if (state !== "playing") return;
     const pt = mapClientPoint(evt.clientX, evt.clientY);
     for (const hz of hitZones) {
       if (!inRect(pt, hz.rect)) continue;
+      selectedValveId = hz.valve.id;
       if (hz.type === "minus") {
-        adjustValve(hz.valve, -1);
+        performAction("turnTick", { valve: hz.valve, delta: -1 });
         return;
       }
       if (hz.type === "plus") {
-        adjustValve(hz.valve, 1);
+        performAction("turnTick", { valve: hz.valve, delta: 1 });
         return;
       }
       if (hz.type === "drum") {
@@ -968,7 +1009,7 @@
     const deltaSteps = Math.round((pt.x - dragStartX) / 20);
     const desired = Math.max(draggingValve.min, Math.min(draggingValve.max, dragStartValue + deltaSteps));
     if (desired !== draggingValve.value) {
-      adjustValve(draggingValve, desired > draggingValve.value ? 1 : -1);
+      performAction("turnTick", { valve: draggingValve, delta: desired > draggingValve.value ? 1 : -1 });
     }
   });
 
@@ -976,7 +1017,7 @@
     draggingValve = null;
   });
 
-  btnRelease.addEventListener("click", releaseMarble);
+  btnRelease.addEventListener("click", () => performAction("releaseMarble"));
   btnReset.addEventListener("click", resetCurrentVault);
   btnFooterRetry.addEventListener("click", resetCurrentVault);
 
@@ -992,10 +1033,39 @@
   });
 
   window.addEventListener("keydown", (evt) => {
-    if (evt.code === "Space" && state === "playing") {
+    if (state !== "playing") return;
+    if (evt.repeat) return;
+    heldKeys.add(evt.code);
+
+    if (evt.code === "ArrowLeft" || evt.code === "KeyA") {
       evt.preventDefault();
-      releaseMarble();
+      performAction("turnTick", -1);
+    } else if (evt.code === "ArrowRight" || evt.code === "KeyD") {
+      evt.preventDefault();
+      performAction("turnTick", 1);
+    } else if (evt.code === "Tab") {
+      evt.preventDefault();
+      performAction("cycleValve");
+    } else if (evt.code === "Digit1") {
+      performAction("selectValve", 0);
+    } else if (evt.code === "Digit2") {
+      performAction("selectValve", 1);
+    } else if (evt.code === "Digit3") {
+      performAction("selectValve", 2);
+    } else if (evt.code === "Space") {
+      evt.preventDefault();
+      performAction("releaseMarble");
     }
+  });
+
+  window.addEventListener("keyup", (evt) => {
+    heldKeys.delete(evt.code);
+  });
+
+  // Clear all held keyboard & pointer input on window blur
+  window.addEventListener("blur", () => {
+    heldKeys.clear();
+    draggingValve = null;
   });
 
   window.addEventListener("resize", () => checkCorners("resize"));
