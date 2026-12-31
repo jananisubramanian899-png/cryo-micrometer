@@ -192,6 +192,7 @@
   let draggingValve = null;
   let selectedValveId = null;
   let openingSnapshot = null;
+  let canReleaseByClearance = false;
   const heldKeys = new Set();
   let dragStartX = 0;
   let dragStartValue = 0;
@@ -380,6 +381,12 @@
 
   function releaseMarble() {
     if (state !== "playing") return;
+    if (!canReleaseByClearance) {
+      const blocked = valves.find(v => !v.clearanceOk);
+      const label = blocked ? `${blocked.label} (${blocked.railClearance.toFixed(0)} < ${(marble.r * 2).toFixed(0)} mm)` : "rail";
+      showToast(`Clearance blocked at ${label} — dial closer to target!`, "warn");
+      return;
+    }
     state = "rolling";
     marble.active = true;
     marble.vx = 92;
@@ -448,10 +455,22 @@
       if (m.y > CONSOLE_Y) m.y = 4;
     }
 
+    const marbleDiameter = marble ? marble.r * 2 : 19;
+    let allClear = true;
     for (const v of valves) {
       const targetY = v.bridge.baseY + v.value * v.bridge.stepY;
       v.bridgeY += (targetY - v.bridgeY) * Math.min(1, dt * 11);
       v.visualValue += (v.value - v.visualValue) * Math.min(1, dt * 14);
+      // Compare rail clearance against marble diameter (tutorial & level 1 constraint)
+      v.railClearance = Math.max(0, 24 - Math.abs(v.value - v.target) * 3);
+      v.clearanceOk = v.railClearance >= marbleDiameter;
+      if (!v.clearanceOk) allClear = false;
+    }
+    canReleaseByClearance = allClear;
+    if (state === "playing") {
+      btnRelease.title = allClear
+        ? "Rail clearance OK — release test marble"
+        : "Align bridges so rail clearance >= marble diameter (19 mm)";
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -780,8 +799,11 @@
     ctx.fillText(`${v.label}  ${v.value.toFixed(2)} mm`, cx, cy - 34);
 
     ctx.font = "600 9px 'Consolas', monospace";
-    ctx.fillStyle = matched ? "rgba(94,242,182,0.95)" : isSelected ? "rgba(139,233,253,0.95)" : "rgba(126,163,184,0.8)";
-    ctx.fillText(`${stateLabel} · ${matched ? "+1 REFUNDED" : `TARGET ${v.target.toFixed(2)} mm`}`, cx, cy - 20);
+    const clrTxt = typeof v.railClearance === "number"
+      ? `CLR ${v.railClearance.toFixed(0)}/${(marble ? marble.r * 2 : 19).toFixed(0)}mm`
+      : `TARGET ${v.target.toFixed(2)} mm`;
+    ctx.fillStyle = matched ? "rgba(94,242,182,0.95)" : v.clearanceOk ? "rgba(139,233,253,0.95)" : "rgba(255,148,158,0.9)";
+    ctx.fillText(`${stateLabel} · ${clrTxt}`, cx, cy - 20);
 
     const x0 = cx - drumW / 2;
     const y0 = cy - drumH / 2;
