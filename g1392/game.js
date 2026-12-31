@@ -213,6 +213,7 @@
   let toastTimer = 0;
   let simTime = 0;
   let elapsedSec = 0;
+  let hazardCycleTime = 0;
   let hudFrozen = false;
   let lastTs = 0;
   let shakeTimer = 0;
@@ -278,6 +279,7 @@
     moves = v.moves;
     refunds = 0;
     elapsedSec = 0;
+    hazardCycleTime = 0;
     hudFrozen = false;
     // Clear transient state on vault load / retry
     particles = [];
@@ -298,6 +300,7 @@
       moveAmp: isMoving ? (f.moveAmp || 0) : 0,
       moveSpeed: isMoving ? (f.moveSpeed || 0) : 0,
       phase: f.phase || 0,
+      hazardPhase: "warning",
       position: { x: f.x, y: f.y },
       startValue: hazardsActive ? (isMoving ? "moving" : "armed") : "offline",
       resetValue: hazardsActive ? (isMoving ? "moving" : "armed") : "offline",
@@ -489,13 +492,24 @@
     simTime += dt;
     if (state === "playing" || state === "rolling") {
       elapsedSec += dt;
-      // Move brittle frost fractures in Level 2 (high-pressure finale) only
+      // 3-phase cycle for Level 2 moving brittle frost fractures: warning -> active -> recovery
       for (const f of fractures) {
-        if (f.active && !f.broken && f.moveAmp > 0) {
-          f.x = f.baseX + Math.sin(simTime * f.moveSpeed + f.phase) * f.moveAmp;
-          f.position.x = f.x;
+        if (!f.active || f.broken || f.moveAmp <= 0) continue;
+        const t = (hazardCycleTime + f.phase) % 5.0;
+        if (t < 1.2) {
+          f.hazardPhase = "warning";
+          f.x = f.baseX;
+        } else if (t < 3.4) {
+          f.hazardPhase = "active";
+          const activeT = (t - 1.2) / 2.2;
+          f.x = f.baseX + Math.sin(activeT * Math.PI * 2) * f.moveAmp;
+        } else {
+          f.hazardPhase = "recovery";
+          f.x = f.baseX;
         }
+        f.position.x = f.x;
       }
+      hazardCycleTime += dt;
       updateHud();
     }
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
@@ -570,6 +584,7 @@
 
       for (const f of fractures) {
         if (!f.active || f.broken) continue;
+        if (f.moveAmp > 0 && f.hazardPhase !== "active") continue;
         if (marble.x + marble.r > f.x &&
             marble.x - marble.r < f.x + f.w &&
             marble.y + marble.r > f.y &&
@@ -724,11 +739,19 @@
           ctx.stroke();
           ctx.restore();
         }
-        ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
-        ctx.strokeStyle = "#ff6b7a";
-        ctx.lineWidth = 1.5;
+        const isWarn = f.moveAmp > 0 && f.hazardPhase === "warning";
+        const isRec = f.moveAmp > 0 && f.hazardPhase === "recovery";
+        ctx.fillStyle = isWarn
+          ? "rgba(255, 196, 84, 0.2)"
+          : isRec
+            ? "rgba(104, 178, 196, 0.16)"
+            : "rgba(255, 107, 122, 0.26)";
+        ctx.strokeStyle = isWarn ? "#ffc454" : isRec ? "#68b2c4" : "#ff6b7a";
+        ctx.lineWidth = isWarn ? 1.8 : 1.5;
+        if (isWarn || isRec) ctx.setLineDash([4, 3]);
         ctx.fillRect(f.x, f.y, f.w, f.h);
         ctx.strokeRect(f.x, f.y, f.w, f.h);
+        ctx.setLineDash([]);
 
         ctx.beginPath();
         ctx.moveTo(f.x + 5, f.y + f.h * 0.5);
@@ -738,10 +761,11 @@
         ctx.lineTo(f.x + f.w - 5, f.y + f.h * 0.55);
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(255, 148, 158, 0.85)";
+        ctx.fillStyle = isWarn ? "#ffd580" : isRec ? "#9ad8e6" : "rgba(255, 148, 158, 0.9)";
         ctx.font = "700 9px 'Consolas', monospace";
         ctx.textAlign = "center";
-        ctx.fillText("FRACTURE", f.x + f.w / 2, f.y + f.h + 11);
+        const tag = f.moveAmp > 0 ? f.hazardPhase.toUpperCase() : "FRACTURE";
+        ctx.fillText(tag, f.x + f.w / 2, f.y + f.h + 11);
       }
       ctx.restore();
     }
