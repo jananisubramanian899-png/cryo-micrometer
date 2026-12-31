@@ -9,6 +9,7 @@
   const hudProgress = document.getElementById("hudProgress");
   const hudTime = document.getElementById("hudTime");
   const btnRelease = document.getElementById("btnRelease");
+  const btnMute = document.getElementById("btnMute");
   const btnReset = document.getElementById("btnReset");
   const btnFooterRetry = document.getElementById("btnFooterRetry");
   const btnStart = document.getElementById("btnStart");
@@ -225,6 +226,58 @@
   let invalidCueTimer = 0;
   let invalidValveId = null;
 
+  // Web Audio API cues (initialized only after user input)
+  let audioCtx = null;
+  let audioMuted = false;
+
+  function ensureAudio() {
+    if (audioMuted) return null;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!audioCtx) audioCtx = new AudioCtor();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playTone(freq, endFreq, type, duration, gainPeak = 0.08, delay = 0) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSfx(kind) {
+    if (audioMuted) return;
+    if (kind === "tick") playTone(520, 410, "triangle", 0.05, 0.06);
+    else if (kind === "match") {
+      playTone(660, 660, "sine", 0.11, 0.08, 0);
+      playTone(880, 880, "sine", 0.14, 0.08, 0.07);
+    } else if (kind === "warn") playTone(170, 125, "sawtooth", 0.13, 0.07);
+    else if (kind === "complete") {
+      playTone(523, 523, "sine", 0.12, 0.08, 0);
+      playTone(659, 659, "sine", 0.12, 0.08, 0.09);
+      playTone(784, 784, "sine", 0.2, 0.09, 0.18);
+    }
+  }
+
+  function toggleMute() {
+    audioMuted = !audioMuted;
+    btnMute.textContent = audioMuted ? "SFX: OFF" : "SFX: ON";
+    btnMute.setAttribute("aria-pressed", String(audioMuted));
+    showToast(audioMuted ? "Audio muted — visual cues active" : "Audio enabled", "");
+  }
+
   for (let i = 0; i < 36; i++) {
     frostMotes.push({
       x: Math.random() * W,
@@ -400,6 +453,7 @@
     if (next === valve.value) {
       invalidValveId = valve.id;
       invalidCueTimer = 0.35;
+      playSfx("warn");
       showToast(`${valve.label} limit reached (${valve.value.toFixed(2)} mm)`, "warn");
       return;
     }
@@ -407,6 +461,7 @@
     if (moves <= 0) {
       invalidValveId = valve.id;
       invalidCueTimer = 0.35;
+      playSfx("warn");
       showToast("Move budget exhausted — release marble or retry vault.", "warn");
       return;
     }
@@ -423,16 +478,21 @@
         valve.refunded = true;
         const by = valve.bridge.baseY + valve.value * valve.bridge.stepY;
         spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 16, "#5ef2b6", 100);
+        playSfx("match");
         showToast(`${valve.label} EXACT MATCH — +1 MOVE REFUNDED`, "ok");
       } else {
+        playSfx("tick");
         showToast(`${valve.label} EXACT MATCH (already refunded)`, "ok");
       }
     } else {
       valve.uiState = "selected";
       if (valve.value === valve.fractureAt) {
         shakeTimer = 0.2;
+        playSfx("warn");
         spawnParticles(valve.panelX, valve.panelY - 10, 14, "#ff6b7a", 120);
         showToast(`${valve.label} ENTERED BRITTLE FRACTURE ZONE!`, "warn");
+      } else {
+        playSfx("tick");
       }
     }
 
@@ -447,6 +507,7 @@
         invalidValveId = blocked.id;
         invalidCueTimer = 0.45;
       }
+      playSfx("warn");
       const label = blocked ? `${blocked.label} (${blocked.railClearance.toFixed(0)} < ${(marble.r * 2).toFixed(0)} mm)` : "rail";
       showToast(`Clearance blocked at ${label} — dial closer to target!`, "warn");
       return;
@@ -482,6 +543,7 @@
     hudFrozen = true;
     marble.active = false;
     shakeTimer = 0.32;
+    playSfx("warn");
     spawnParticles(marble.x, marble.y, 24, "#ff6b7a", 160);
     overlayTitle.textContent = "FRACTURE BREACH";
     overlayText.textContent = reason;
@@ -506,6 +568,7 @@
     updateHud();
     hudFrozen = true;
     marble.active = false;
+    playSfx("complete");
     spawnParticles(goal.x, goal.y, 30, "#5ef2b6", 170);
     if (vaultIndex + 1 < VAULTS.length) {
       overlayTitle.textContent = `${VAULTS[vaultIndex].name} SEALED`;
@@ -1182,6 +1245,7 @@
   });
 
   btnRelease.addEventListener("click", () => performAction("releaseMarble"));
+  btnMute.addEventListener("click", toggleMute);
   btnReset.addEventListener("click", resetCurrentVault);
   btnFooterRetry.addEventListener("click", resetCurrentVault);
 
@@ -1198,6 +1262,10 @@
 
   window.addEventListener("keydown", (evt) => {
     if (evt.repeat) return;
+    if (evt.code === "KeyM") {
+      toggleMute();
+      return;
+    }
     if (evt.code === "KeyR" && state !== "title") {
       evt.preventDefault();
       resetCurrentVault();
