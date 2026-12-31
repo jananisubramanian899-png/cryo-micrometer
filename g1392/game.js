@@ -8,182 +8,185 @@
   const hudMatched = document.getElementById("hudMatched");
   const btnRelease = document.getElementById("btnRelease");
   const btnReset = document.getElementById("btnReset");
+  const btnFooterRetry = document.getElementById("btnFooterRetry");
   const btnStart = document.getElementById("btnStart");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayText = document.getElementById("overlayText");
   const toastEl = document.getElementById("toast");
 
-  const W = canvas.width;
-  const H = canvas.height;
+  // Strict 960x540 logical playfield
+  const W = 960;
+  const H = 540;
+  const CONSOLE_Y = 348;
 
-  // Vault definitions: screw-thimble micrometer arrays + narrow bridges + brittle frost fractures
+  // Vault definitions laid out for the 960x540 logical coordinate space
   const VAULTS = [
     {
       name: "CRYO-CELL 01",
       moves: 7,
-      spawn: { x: 118, y: 158 },
-      goal: { x: 992, y: 274, r: 28 },
+      spawn: { x: 102, y: 136 },
+      goal: { x: 852, y: 238, r: 24 },
       platforms: [
-        { x: 64, y: 196, w: 152, h: 16, tilt: 0.08 },
-        { x: 468, y: 238, w: 160, h: 16, tilt: 0.04 },
-        { x: 916, y: 286, w: 148, h: 16, tilt: 0.0 }
+        { x: 54, y: 170, w: 130, h: 14, tilt: 0.08 },
+        { x: 400, y: 206, w: 138, h: 14, tilt: 0.04 },
+        { x: 786, y: 248, w: 126, h: 14, tilt: 0.0 }
       ],
       fractures: [
-        { x: 325, y: 318, w: 96, h: 12 },
-        { x: 742, y: 344, w: 110, h: 12 }
+        { x: 278, y: 274, w: 84, h: 10 },
+        { x: 636, y: 296, w: 94, h: 10 }
       ],
       valves: [
         {
           id: "A",
           label: "VALVE A",
           min: 0, max: 6, value: 1, target: 4, fractureAt: 6,
-          panelX: 255, panelY: 465,
-          bridge: { x: 214, w: 256, h: 14, baseY: 286, stepY: -18, tilt: 0.04 }
+          panelX: 256, panelY: 408,
+          bridge: { x: 182, w: 220, h: 12, baseY: 248, stepY: -15, tilt: 0.04 }
         },
         {
           id: "B",
           label: "VALVE B",
           min: 0, max: 6, value: 5, target: 2, fractureAt: 6,
-          panelX: 735, panelY: 465,
-          bridge: { x: 626, w: 292, h: 14, baseY: 222, stepY: 20, tilt: 0.06 }
+          panelX: 704, panelY: 408,
+          bridge: { x: 536, w: 252, h: 12, baseY: 192, stepY: 17, tilt: 0.06 }
         }
       ]
     },
     {
       name: "CRYO-CELL 02",
       moves: 9,
-      spawn: { x: 112, y: 132 },
-      goal: { x: 1002, y: 296, r: 28 },
+      spawn: { x: 96, y: 114 },
+      goal: { x: 858, y: 256, r: 24 },
       platforms: [
-        { x: 58, y: 170, w: 136, h: 16, tilt: 0.09 },
-        { x: 416, y: 218, w: 112, h: 16, tilt: 0.06 },
-        { x: 726, y: 266, w: 110, h: 16, tilt: 0.05 },
-        { x: 938, y: 308, w: 130, h: 16, tilt: 0.0 }
+        { x: 50, y: 148, w: 118, h: 14, tilt: 0.09 },
+        { x: 356, y: 188, w: 96, h: 14, tilt: 0.06 },
+        { x: 622, y: 230, w: 94, h: 14, tilt: 0.05 },
+        { x: 804, y: 266, w: 112, h: 14, tilt: 0.0 }
       ],
       fractures: [
-        { x: 278, y: 286, w: 86, h: 12 },
-        { x: 585, y: 320, w: 94, h: 12 }
+        { x: 238, y: 248, w: 74, h: 10 },
+        { x: 502, y: 276, w: 80, h: 10 }
       ],
       valves: [
         {
           id: "A",
           label: "VALVE A",
           min: 0, max: 6, value: 0, target: 3, fractureAt: 6,
-          panelX: 195, panelY: 470,
-          bridge: { x: 192, w: 226, h: 14, baseY: 256, stepY: -20, tilt: 0.08 }
+          panelX: 168, panelY: 410,
+          bridge: { x: 166, w: 192, h: 12, baseY: 222, stepY: -17, tilt: 0.08 }
         },
         {
           id: "B",
           label: "VALVE B",
           min: 0, max: 6, value: 6, target: 2, fractureAt: 0,
-          panelX: 545, panelY: 470,
-          bridge: { x: 526, w: 202, h: 14, baseY: 200, stepY: 22, tilt: 0.09 }
+          panelX: 480, panelY: 410,
+          bridge: { x: 450, w: 174, h: 12, baseY: 174, stepY: 18, tilt: 0.09 }
         },
         {
           id: "C",
           label: "VALVE C",
           min: 0, max: 6, value: 4, target: 1, fractureAt: 5,
-          panelX: 885, panelY: 470,
-          bridge: { x: 834, w: 108, h: 14, baseY: 266, stepY: 20, tilt: 0.08 }
+          panelX: 792, panelY: 410,
+          bridge: { x: 714, w: 92, h: 12, baseY: 230, stepY: 16, tilt: 0.08 }
         }
       ]
     },
     {
       name: "CRYO-CELL 03",
       moves: 8,
-      spawn: { x: 112, y: 122 },
-      goal: { x: 998, y: 284, r: 28 },
+      spawn: { x: 96, y: 106 },
+      goal: { x: 856, y: 246, r: 24 },
       platforms: [
-        { x: 58, y: 162, w: 132, h: 16, tilt: 0.1 },
-        { x: 392, y: 196, w: 116, h: 16, tilt: 0.07 },
-        { x: 696, y: 242, w: 114, h: 16, tilt: 0.06 },
-        { x: 932, y: 296, w: 134, h: 16, tilt: 0.0 }
+        { x: 50, y: 140, w: 112, h: 14, tilt: 0.1 },
+        { x: 336, y: 170, w: 100, h: 14, tilt: 0.07 },
+        { x: 596, y: 210, w: 98, h: 14, tilt: 0.06 },
+        { x: 798, y: 256, w: 116, h: 14, tilt: 0.0 }
       ],
       fractures: [
-        { x: 252, y: 268, w: 96, h: 12 },
-        { x: 562, y: 298, w: 92, h: 12 },
-        { x: 842, y: 342, w: 80, h: 12 }
+        { x: 216, y: 232, w: 82, h: 10 },
+        { x: 482, y: 258, w: 78, h: 10 },
+        { x: 722, y: 296, w: 68, h: 10 }
       ],
       valves: [
         {
           id: "A",
           label: "VALVE A",
           min: 0, max: 7, value: 6, target: 3, fractureAt: 7,
-          panelX: 195, panelY: 472,
-          bridge: { x: 188, w: 206, h: 13, baseY: 238, stepY: -18, tilt: 0.07 }
+          panelX: 168, panelY: 410,
+          bridge: { x: 160, w: 178, h: 11, baseY: 206, stepY: -16, tilt: 0.07 }
         },
         {
           id: "B",
           label: "VALVE B",
           min: 0, max: 7, value: 1, target: 5, fractureAt: 7,
-          panelX: 545, panelY: 472,
-          bridge: { x: 506, w: 192, h: 13, baseY: 292, stepY: -14, tilt: 0.08 }
+          panelX: 480, panelY: 410,
+          bridge: { x: 434, w: 164, h: 11, baseY: 252, stepY: -12, tilt: 0.08 }
         },
         {
           id: "C",
           label: "VALVE C",
           min: 0, max: 7, value: 5, target: 2, fractureAt: 0,
-          panelX: 885, panelY: 472,
-          bridge: { x: 808, w: 126, h: 13, baseY: 234, stepY: 20, tilt: 0.1 }
+          panelX: 792, panelY: 410,
+          bridge: { x: 692, w: 108, h: 11, baseY: 202, stepY: 17, tilt: 0.1 }
         }
       ]
     },
     {
       name: "CRYO-CELL 04",
       moves: 10,
-      spawn: { x: 106, y: 118 },
-      goal: { x: 1004, y: 318, r: 28 },
+      spawn: { x: 92, y: 102 },
+      goal: { x: 860, y: 276, r: 24 },
       platforms: [
-        { x: 56, y: 158, w: 124, h: 16, tilt: 0.1 },
-        { x: 356, y: 194, w: 94, h: 16, tilt: 0.08 },
-        { x: 612, y: 244, w: 96, h: 16, tilt: 0.07 },
-        { x: 938, y: 330, w: 128, h: 16, tilt: 0.0 }
+        { x: 48, y: 136, w: 106, h: 14, tilt: 0.1 },
+        { x: 306, y: 168, w: 80, h: 14, tilt: 0.08 },
+        { x: 524, y: 212, w: 82, h: 14, tilt: 0.07 },
+        { x: 804, y: 286, w: 110, h: 14, tilt: 0.0 }
       ],
       fractures: [
-        { x: 226, y: 274, w: 94, h: 12 },
-        { x: 484, y: 310, w: 96, h: 12 },
-        { x: 760, y: 356, w: 118, h: 12 }
+        { x: 194, y: 238, w: 80, h: 10 },
+        { x: 414, y: 268, w: 82, h: 10 },
+        { x: 652, y: 308, w: 100, h: 10 }
       ],
       valves: [
         {
           id: "A",
           label: "VALVE A",
           min: 0, max: 8, value: 0, target: 5, fractureAt: 8,
-          panelX: 195, panelY: 474,
-          bridge: { x: 178, w: 180, h: 12, baseY: 256, stepY: -16, tilt: 0.09 }
+          panelX: 168, panelY: 412,
+          bridge: { x: 152, w: 156, h: 10, baseY: 222, stepY: -14, tilt: 0.09 }
         },
         {
           id: "B",
           label: "VALVE B",
           min: 0, max: 8, value: 7, target: 3, fractureAt: 0,
-          panelX: 545, panelY: 474,
-          bridge: { x: 448, w: 166, h: 12, baseY: 186, stepY: 16, tilt: 0.1 }
+          panelX: 480, panelY: 412,
+          bridge: { x: 384, w: 142, h: 10, baseY: 160, stepY: 14, tilt: 0.1 }
         },
         {
           id: "C",
           label: "VALVE C",
           min: 0, max: 8, value: 2, target: 6, fractureAt: 8,
-          panelX: 885, panelY: 474,
-          bridge: { x: 706, w: 234, h: 12, baseY: 368, stepY: -16, tilt: 0.12 }
+          panelX: 792, panelY: 412,
+          bridge: { x: 604, w: 202, h: 10, baseY: 318, stepY: -14, tilt: 0.12 }
         }
       ]
     }
   ];
 
   // Runtime state
-  let state = "title"; // "title" | "playing" | "rolling" | "won" | "lost" | "complete"
+  let state = "title";
   let vaultIndex = 0;
   let moves = 0;
   let refunds = 0;
   let valves = [];
   let platforms = [];
   let fractures = [];
-  let goal = { x: 0, y: 0, r: 28 };
+  let goal = { x: 0, y: 0, r: 24 };
   let marble = null;
   let particles = [];
   let frostMotes = [];
-  let hitZones = []; // UI hit zones for canvas buttons & drum dragging
+  let hitZones = [];
   let draggingValve = null;
   let dragStartX = 0;
   let dragStartValue = 0;
@@ -192,17 +195,38 @@
   let lastTs = 0;
   let shakeTimer = 0;
 
-  // Initialize ambient cryo vapor motes
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 36; i++) {
     frostMotes.push({
       x: Math.random() * W,
-      y: Math.random() * H,
-      r: 1 + Math.random() * 2.2,
-      vx: 6 + Math.random() * 14,
-      vy: -4 + Math.random() * 8,
+      y: Math.random() * CONSOLE_Y,
+      r: 1 + Math.random() * 2,
+      vx: 5 + Math.random() * 12,
+      vy: -3 + Math.random() * 6,
       a: 0.12 + Math.random() * 0.28
     });
   }
+
+  // Maps client pointer coordinates through the canvas bounding rectangle to logical 960x540 space
+  function mapClientPoint(clientX, clientY, rect = canvas.getBoundingClientRect()) {
+    return {
+      x: (clientX - rect.left) * (W / rect.width),
+      y: (clientY - rect.top) * (H / rect.height)
+    };
+  }
+
+  // Corner verification helper (exposes exact bounding-rect corner checks in console)
+  function checkCorners(label = "live") {
+    const r = canvas.getBoundingClientRect();
+    const corners = {
+      TL: mapClientPoint(r.left, r.top, r),
+      TR: mapClientPoint(r.right, r.top, r),
+      BL: mapClientPoint(r.left, r.bottom, r),
+      BR: mapClientPoint(r.right, r.bottom, r)
+    };
+    console.info(`[G1392 corners:${label}] rect=${r.width.toFixed(1)}x${r.height.toFixed(1)} ->`, corners);
+    return corners;
+  }
+  window.g1392CheckCorners = checkCorners;
 
   function showToast(msg, kind = "") {
     toastEl.textContent = msg;
@@ -210,17 +234,17 @@
     toastTimer = 2.2;
   }
 
-  function spawnParticles(x, y, count, color, speed = 120) {
+  function spawnParticles(x, y, count, color, speed = 110) {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = (0.3 + Math.random() * 0.9) * speed;
       particles.push({
         x, y,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 35,
-        life: 0.45 + Math.random() * 0.45,
-        maxLife: 0.9,
-        r: 2 + Math.random() * 3.5,
+        vy: Math.sin(ang) * spd - 30,
+        life: 0.4 + Math.random() * 0.45,
+        maxLife: 0.85,
+        r: 2 + Math.random() * 3,
         color
       });
     }
@@ -246,13 +270,14 @@
       y: v.spawn.y,
       vx: 0,
       vy: 0,
-      r: 11,
+      r: 9.5,
       active: false,
       trail: []
     };
     state = "playing";
     btnRelease.disabled = false;
     btnReset.disabled = false;
+    btnFooterRetry.disabled = false;
     updateHud();
   }
 
@@ -270,24 +295,23 @@
     if (next === valve.value) return;
 
     if (moves <= 0) {
-      showToast("Move budget exhausted — release marble or reset vault.", "warn");
+      showToast("Move budget exhausted — release marble or retry vault.", "warn");
       return;
     }
 
     valve.value = next;
     moves -= 1;
 
-    // Exact match refunds the step immediately
     if (valve.value === valve.target) {
       moves += 1;
       refunds += 1;
       valve.refunded = true;
       const by = valve.bridge.baseY + valve.value * valve.bridge.stepY;
-      spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 18, "#5ef2b6", 110);
+      spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 16, "#5ef2b6", 100);
       showToast(`${valve.label} EXACT MATCH — +1 MOVE REFUNDED`, "ok");
     } else if (valve.value === valve.fractureAt) {
-      shakeTimer = 0.22;
-      spawnParticles(valve.panelX, valve.panelY - 12, 16, "#ff6b7a", 130);
+      shakeTimer = 0.2;
+      spawnParticles(valve.panelX, valve.panelY - 10, 14, "#ff6b7a", 120);
       showToast(`${valve.label} ENTERED BRITTLE FRACTURE ZONE!`, "warn");
     }
 
@@ -298,10 +322,10 @@
     if (state !== "playing") return;
     state = "rolling";
     marble.active = true;
-    marble.vx = 105;
+    marble.vx = 92;
     marble.vy = 0;
     btnRelease.disabled = true;
-    spawnParticles(marble.x, marble.y, 12, "#8be9fd", 70);
+    spawnParticles(marble.x, marble.y, 10, "#8be9fd", 64);
   }
 
   function getBridgeRect(valve) {
@@ -322,8 +346,8 @@
   function failVault(reason) {
     state = "lost";
     marble.active = false;
-    shakeTimer = 0.35;
-    spawnParticles(marble.x, marble.y, 28, "#ff6b7a", 180);
+    shakeTimer = 0.32;
+    spawnParticles(marble.x, marble.y, 24, "#ff6b7a", 160);
     overlayTitle.textContent = "FRACTURE BREACH";
     overlayText.textContent = reason;
     btnStart.textContent = "RETRY VAULT";
@@ -333,7 +357,7 @@
   function winVault() {
     state = "won";
     marble.active = false;
-    spawnParticles(goal.x, goal.y, 34, "#5ef2b6", 190);
+    spawnParticles(goal.x, goal.y, 30, "#5ef2b6", 170);
     if (vaultIndex + 1 < VAULTS.length) {
       overlayTitle.textContent = `${VAULTS[vaultIndex].name} SEALED`;
       overlayText.textContent = `Marble safely delivered with ${moves} move(s) left and ${refunds} exact-match refund(s).`;
@@ -356,23 +380,20 @@
       if (toastTimer <= 0) toastEl.classList.remove("show");
     }
 
-    // Ambient frost motes
     for (const m of frostMotes) {
       m.x += m.vx * dt;
       m.y += m.vy * dt;
-      if (m.x > W + 10) m.x = -10;
-      if (m.y < -10) m.y = H + 10;
-      if (m.y > H + 10) m.y = -10;
+      if (m.x > W + 8) m.x = -8;
+      if (m.y < -8) m.y = CONSOLE_Y - 8;
+      if (m.y > CONSOLE_Y) m.y = 4;
     }
 
-    // Smooth micrometer bridge animation
     for (const v of valves) {
       const targetY = v.bridge.baseY + v.value * v.bridge.stepY;
       v.bridgeY += (targetY - v.bridgeY) * Math.min(1, dt * 11);
       v.visualValue += (v.value - v.visualValue) * Math.min(1, dt * 14);
     }
 
-    // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
@@ -380,20 +401,18 @@
         particles.splice(i, 1);
         continue;
       }
-      p.vy += 260 * dt;
+      p.vy += 240 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
 
-    // Marble rolling physics
     if (state === "rolling" && marble.active) {
-      const gravity = 640;
-      marble.vy += gravity * dt;
+      marble.vy += 580 * dt;
       marble.x += marble.vx * dt;
       marble.y += marble.vy * dt;
 
       marble.trail.push({ x: marble.x, y: marble.y });
-      if (marble.trail.length > 18) marble.trail.shift();
+      if (marble.trail.length > 16) marble.trail.shift();
 
       const surfaces = [
         ...platforms,
@@ -403,16 +422,15 @@
       for (const s of surfaces) {
         if (marble.x >= s.x - 4 && marble.x <= s.x + s.w + 4) {
           const sy = getSurfaceY(s, marble.x);
-          if (marble.y + marble.r >= sy && marble.y + marble.r <= sy + 24 && marble.vy >= 0) {
+          if (marble.y + marble.r >= sy && marble.y + marble.r <= sy + 20 && marble.vy >= 0) {
             marble.y = sy - marble.r;
             marble.vy = 0;
-            marble.vx += Math.max(48, s.tilt * 460) * dt;
-            marble.vx = Math.min(marble.vx, 250);
+            marble.vx += Math.max(42, s.tilt * 420) * dt;
+            marble.vx = Math.min(marble.vx, 220);
           }
         }
       }
 
-      // Check brittle frost fracture collisions
       for (const f of fractures) {
         if (!f.broken &&
             marble.x + marble.r > f.x &&
@@ -425,16 +443,12 @@
         }
       }
 
-      // Check goal cup
-      const dx = marble.x - goal.x;
-      const dy = marble.y - goal.y;
-      if (Math.hypot(dx, dy) <= goal.r + marble.r * 0.45) {
+      if (Math.hypot(marble.x - goal.x, marble.y - goal.y) <= goal.r + marble.r * 0.45) {
         winVault();
         return;
       }
 
-      // Out of bounds
-      if (marble.y > H - 180 || marble.x > W + 30) {
+      if (marble.y > CONSOLE_Y + 6 || marble.x > W + 24) {
         failVault("The marble dropped off the calibrated bridge path into the cryo trench.");
       }
     }
@@ -443,28 +457,27 @@
   function drawBackground() {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, "#081c29");
-    grad.addColorStop(0.62, "#06141e");
+    grad.addColorStop(0.64, "#06141e");
     grad.addColorStop(1, "#091b27");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle blueprint grid in vault chamber
+    // Subtle blueprint grid inside vault chamber
     ctx.strokeStyle = "rgba(139, 233, 253, 0.055)";
     ctx.lineWidth = 1;
-    for (let x = 0; x <= W; x += 40) {
+    for (let x = 0; x <= W; x += 32) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, 405);
+      ctx.lineTo(x, CONSOLE_Y);
       ctx.stroke();
     }
-    for (let y = 0; y <= 405; y += 40) {
+    for (let y = 0; y <= CONSOLE_Y; y += 32) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
       ctx.stroke();
     }
 
-    // Cryo vapor motes
     for (const m of frostMotes) {
       ctx.fillStyle = `rgba(182, 245, 255, ${m.a})`;
       ctx.beginPath();
@@ -472,21 +485,20 @@
       ctx.fill();
     }
 
-    // Lower instrument console deck
+    // Console deck
     ctx.fillStyle = "rgba(8, 22, 33, 0.96)";
-    ctx.fillRect(0, 400, W, H - 400);
+    ctx.fillRect(0, CONSOLE_Y, W, H - CONSOLE_Y);
     ctx.strokeStyle = "rgba(139, 233, 253, 0.28)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 400);
-    ctx.lineTo(W, 400);
+    ctx.moveTo(0, CONSOLE_Y);
+    ctx.lineTo(W, CONSOLE_Y);
     ctx.stroke();
 
-    // Console header strip
-    ctx.fillStyle = "rgba(139, 233, 253, 0.6)";
-    ctx.font = "700 11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "rgba(139, 233, 253, 0.65)";
+    ctx.font = "700 10px 'Segoe UI', sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("FROST-VALVE MICROMETER ARRAY  //  EXACT MATCH REFUNDS +1 MOVE", 26, 422);
+    ctx.fillText("FROST-VALVE MICROMETER ARRAY  //  960×540 LOGICAL FIELD", 22, CONSOLE_Y + 18);
   }
 
   function drawPlatform(p, isBridge = false, matched = false, fractured = false) {
@@ -523,7 +535,6 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Frosted top highlight
     ctx.strokeStyle = matched ? "rgba(168, 255, 220, 0.9)" : "rgba(216, 248, 255, 0.6)";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -539,23 +550,22 @@
       ctx.save();
       ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
       ctx.strokeStyle = "#ff6b7a";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.fillRect(f.x, f.y, f.w, f.h);
       ctx.strokeRect(f.x, f.y, f.w, f.h);
 
-      // Jagged crack line
       ctx.beginPath();
-      ctx.moveTo(f.x + 6, f.y + f.h * 0.5);
+      ctx.moveTo(f.x + 5, f.y + f.h * 0.5);
       ctx.lineTo(f.x + f.w * 0.28, f.y + 2);
       ctx.lineTo(f.x + f.w * 0.52, f.y + f.h - 2);
-      ctx.lineTo(f.x + f.w * 0.78, f.y + 3);
-      ctx.lineTo(f.x + f.w - 6, f.y + f.h * 0.55);
+      ctx.lineTo(f.x + f.w * 0.78, f.y + 2);
+      ctx.lineTo(f.x + f.w - 5, f.y + f.h * 0.55);
       ctx.stroke();
 
       ctx.fillStyle = "rgba(255, 148, 158, 0.85)";
-      ctx.font = "700 10px 'Consolas', monospace";
+      ctx.font = "700 9px 'Consolas', monospace";
       ctx.textAlign = "center";
-      ctx.fillText("BRITTLE FRACTURE", f.x + f.w / 2, f.y + f.h + 13);
+      ctx.fillText("FRACTURE", f.x + f.w / 2, f.y + f.h + 11);
       ctx.restore();
     }
   }
@@ -563,12 +573,12 @@
   function drawGoal() {
     const pulse = 0.7 + 0.3 * Math.sin(simTime * 4);
     ctx.save();
-    const g = ctx.createRadialGradient(goal.x, goal.y, 4, goal.x, goal.y, goal.r + 18);
+    const g = ctx.createRadialGradient(goal.x, goal.y, 4, goal.x, goal.y, goal.r + 16);
     g.addColorStop(0, `rgba(94, 242, 182, ${0.42 * pulse})`);
     g.addColorStop(1, "rgba(94, 242, 182, 0)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(goal.x, goal.y, goal.r + 18, 0, Math.PI * 2);
+    ctx.arc(goal.x, goal.y, goal.r + 16, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#5ef2b6";
@@ -578,9 +588,9 @@
     ctx.stroke();
 
     ctx.fillStyle = "#5ef2b6";
-    ctx.font = "700 10px 'Consolas', monospace";
+    ctx.font = "700 9px 'Consolas', monospace";
     ctx.textAlign = "center";
-    ctx.fillText("CRYO CUP", goal.x, goal.y + goal.r + 18);
+    ctx.fillText("CRYO CUP", goal.x, goal.y + goal.r + 15);
     ctx.restore();
   }
 
@@ -592,8 +602,8 @@
       const x2 = x1 + v.bridge.w;
       const y2 = y1 + v.bridge.w * v.bridge.tilt;
       ctx.save();
-      ctx.setLineDash([7, 7]);
-      ctx.strokeStyle = "rgba(94, 242, 182, 0.38)";
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(94, 242, 182, 0.4)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -605,23 +615,21 @@
 
   function drawMicrometer(v) {
     const cx = v.panelX;
-    const cy = v.panelY + 28;
-    const drumW = 152;
-    const drumH = 44;
+    const cy = v.panelY + 38;
+    const drumW = 132;
+    const drumH = 38;
     const matched = v.value === v.target;
     const inFracture = v.value === v.fractureAt;
 
-    // Label + readout
     ctx.textAlign = "center";
-    ctx.font = "700 12px 'Segoe UI', sans-serif";
+    ctx.font = "700 11px 'Segoe UI', sans-serif";
     ctx.fillStyle = matched ? "#5ef2b6" : inFracture ? "#ff6b7a" : "#d8f8ff";
-    ctx.fillText(`${v.label}  ${v.value.toFixed(2)} mm`, cx, cy - 38);
+    ctx.fillText(`${v.label}  ${v.value.toFixed(2)} mm`, cx, cy - 34);
 
-    ctx.font = "600 10px 'Consolas', monospace";
+    ctx.font = "600 9px 'Consolas', monospace";
     ctx.fillStyle = matched ? "rgba(94,242,182,0.9)" : "rgba(139,233,253,0.7)";
-    ctx.fillText(matched ? "EXACT MATCH (REFUNDED)" : `TARGET: ${v.target.toFixed(2)} mm`, cx, cy - 22);
+    ctx.fillText(matched ? "EXACT MATCH (+1)" : `TARGET: ${v.target.toFixed(2)} mm`, cx, cy - 20);
 
-    // Drum housing
     const x0 = cx - drumW / 2;
     const y0 = cy - drumH / 2;
     const drumGrad = ctx.createLinearGradient(x0, y0, x0, y0 + drumH);
@@ -632,64 +640,60 @@
 
     ctx.fillStyle = drumGrad;
     ctx.strokeStyle = matched ? "#5ef2b6" : inFracture ? "#ff6b7a" : "#f7dba0";
-    ctx.lineWidth = matched ? 2.5 : 1.6;
+    ctx.lineWidth = matched ? 2.5 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(x0, y0, drumW, drumH, 8);
+    ctx.roundRect(x0, y0, drumW, drumH, 7);
     ctx.fill();
     ctx.stroke();
 
-    // Knurled micrometer ticks scrolling with visualValue
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(x0 + 2, y0 + 2, drumW - 4, drumH - 4, 6);
+    ctx.roundRect(x0 + 2, y0 + 2, drumW - 4, drumH - 4, 5);
     ctx.clip();
-    const tickSpacing = 14;
+    const tickSpacing = 12;
     const offset = (-v.visualValue * tickSpacing) % tickSpacing;
     ctx.strokeStyle = "rgba(32, 20, 4, 0.55)";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     for (let tx = x0 - tickSpacing + offset; tx <= x0 + drumW + tickSpacing; tx += tickSpacing) {
       ctx.beginPath();
-      ctx.moveTo(tx, y0 + 5);
-      ctx.lineTo(tx, y0 + drumH - 5);
+      ctx.moveTo(tx, y0 + 4);
+      ctx.lineTo(tx, y0 + drumH - 4);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Center vernier needle
     ctx.strokeStyle = matched ? "#5ef2b6" : "#06131c";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(cx, y0 - 5);
-    ctx.lineTo(cx, y0 + drumH + 5);
+    ctx.moveTo(cx, y0 - 4);
+    ctx.lineTo(cx, y0 + drumH + 4);
     ctx.stroke();
 
-    // Step indicator bar below drum
-    const barW = 140;
-    const barY = cy + 36;
+    const barW = 124;
+    const barY = cy + 30;
     const frac = (v.value - v.min) / (v.max - v.min);
     const tFrac = (v.target - v.min) / (v.max - v.min);
     ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(cx - barW / 2, barY, barW, 6);
+    ctx.fillRect(cx - barW / 2, barY, barW, 5);
     ctx.fillStyle = matched ? "#5ef2b6" : inFracture ? "#ff6b7a" : "#8be9fd";
-    ctx.fillRect(cx - barW / 2, barY, barW * frac, 6);
+    ctx.fillRect(cx - barW / 2, barY, barW * frac, 5);
     ctx.fillStyle = "#5ef2b6";
-    ctx.fillRect(cx - barW / 2 + barW * tFrac - 2, barY - 3, 4, 12);
+    ctx.fillRect(cx - barW / 2 + barW * tFrac - 2, barY - 3, 4, 11);
 
-    // Minus / Plus tactile buttons
-    const btnSize = 36;
-    const minusRect = { x: x0 - btnSize - 10, y: cy - btnSize / 2, w: btnSize, h: btnSize };
-    const plusRect = { x: x0 + drumW + 10, y: cy - btnSize / 2, w: btnSize, h: btnSize };
+    const btnSize = 32;
+    const minusRect = { x: x0 - btnSize - 8, y: cy - btnSize / 2, w: btnSize, h: btnSize };
+    const plusRect = { x: x0 + drumW + 8, y: cy - btnSize / 2, w: btnSize, h: btnSize };
 
     for (const [rect, sym] of [[minusRect, "−"], [plusRect, "+"]]) {
       ctx.fillStyle = "#102a3c";
       ctx.strokeStyle = "rgba(139, 233, 253, 0.5)";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 8);
+      ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 7);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#e6f4fa";
-      ctx.font = "700 20px 'Segoe UI', sans-serif";
+      ctx.font = "700 18px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(sym, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
@@ -703,7 +707,6 @@
 
   function drawMarble() {
     if (!marble) return;
-    // Trail
     for (let i = 0; i < marble.trail.length; i++) {
       const t = marble.trail[i];
       const a = (i / marble.trail.length) * 0.4;
@@ -713,9 +716,8 @@
       ctx.fill();
     }
 
-    // Sphere
     const g = ctx.createRadialGradient(
-      marble.x - 4, marble.y - 4, 2,
+      marble.x - 3, marble.y - 3, 2,
       marble.x, marble.y, marble.r
     );
     g.addColorStop(0, "#ffffff");
@@ -746,7 +748,7 @@
     hitZones = [];
     ctx.save();
     if (shakeTimer > 0) {
-      const mag = shakeTimer * 18;
+      const mag = shakeTimer * 16;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
@@ -774,21 +776,19 @@
     requestAnimationFrame(frame);
   }
 
-  function getCanvasPoint(evt) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: (evt.clientX - rect.left) * (W / rect.width),
-      y: (evt.clientY - rect.top) * (H / rect.height)
-    };
-  }
-
   function inRect(pt, r) {
     return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
   }
 
+  function resetCurrentVault() {
+    overlay.classList.remove("visible");
+    loadVault(vaultIndex);
+    showToast("Vault reset to initial pressure.", "");
+  }
+
   canvas.addEventListener("pointerdown", (evt) => {
     if (state !== "playing") return;
-    const pt = getCanvasPoint(evt);
+    const pt = mapClientPoint(evt.clientX, evt.clientY);
     for (const hz of hitZones) {
       if (!inRect(pt, hz.rect)) continue;
       if (hz.type === "minus") {
@@ -811,9 +811,8 @@
 
   canvas.addEventListener("pointermove", (evt) => {
     if (!draggingValve || state !== "playing") return;
-    const pt = getCanvasPoint(evt);
-    const stepPx = 22;
-    const deltaSteps = Math.round((pt.x - dragStartX) / stepPx);
+    const pt = mapClientPoint(evt.clientX, evt.clientY);
+    const deltaSteps = Math.round((pt.x - dragStartX) / 20);
     const desired = Math.max(draggingValve.min, Math.min(draggingValve.max, dragStartValue + deltaSteps));
     if (desired !== draggingValve.value) {
       adjustValve(draggingValve, desired > draggingValve.value ? 1 : -1);
@@ -825,10 +824,8 @@
   });
 
   btnRelease.addEventListener("click", releaseMarble);
-  btnReset.addEventListener("click", () => {
-    loadVault(vaultIndex);
-    showToast("Vault reset to initial pressure.", "");
-  });
+  btnReset.addEventListener("click", resetCurrentVault);
+  btnFooterRetry.addEventListener("click", resetCurrentVault);
 
   btnStart.addEventListener("click", () => {
     overlay.classList.remove("visible");
@@ -848,10 +845,14 @@
     }
   });
 
-  // Boot initial preview behind overlay & start single requestAnimationFrame loop
+  window.addEventListener("resize", () => checkCorners("resize"));
+
+  // Boot preview behind start overlay + single requestAnimationFrame loop
   loadVault(0);
   state = "title";
   btnRelease.disabled = true;
   btnReset.disabled = true;
+  btnFooterRetry.disabled = true;
+  checkCorners("load");
   requestAnimationFrame(frame);
 })();

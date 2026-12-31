@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>G1392 — Cryo-Micrometer Vault</title>
+  <title>G1392 — Cryo-Micrometer Vault (960×540)</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -16,7 +16,7 @@
       <div class="hud-metrics">
         <div class="metric">
           <span class="metric-label">MOVES</span>
-          <span class="metric-value" id="hudMoves">8</span>
+          <span class="metric-value" id="hudMoves">7</span>
         </div>
         <div class="metric refund">
           <span class="metric-label">REFUNDED</span>
@@ -29,32 +29,39 @@
       </div>
       <div class="hud-actions">
         <button id="btnRelease" class="btn btn-primary" disabled>RELEASE MARBLE</button>
-        <button id="btnReset" class="btn btn-secondary" disabled>RESET VAULT</button>
+        <button id="btnReset" class="btn btn-secondary" disabled>RETRY VAULT</button>
       </div>
     </header>
 
     <main class="stage-wrap">
-      <canvas id="gameCanvas" width="1120" height="620"></canvas>
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-      <div id="overlay" class="overlay visible">
-        <div class="overlay-card">
-          <div class="eyebrow">CRYOGENIC STORAGE ARRAY // G1392</div>
-          <h1 id="overlayTitle">CRYO-MICROMETER</h1>
-          <p id="overlayText">
-            Dial the brass screw-thimbles across frost-valve micrometer arrays to align narrow cryogenic bridges for the rolling marble.
-            Every step costs <strong>1 move</strong> — exact calibration matches <strong>refund the step</strong>. Avoid brittle frost fractures.
-          </p>
-          <div class="controls-hint">
-            <span><strong>Click / Drag</strong> thimble drums</span>
-            <span><strong>- / +</strong> buttons for fine ticks</span>
-            <span><strong>Space</strong> to release marble</span>
+        <div id="overlay" class="overlay visible">
+          <div class="overlay-card">
+            <div class="eyebrow">CRYOGENIC STORAGE ARRAY // G1392</div>
+            <h1 id="overlayTitle">CRYO-MICROMETER</h1>
+            <p id="overlayText">
+              Dial the brass screw-thimbles across frost-valve micrometer arrays to align narrow cryogenic bridges for the rolling marble.
+              Every step costs <strong>1 move</strong> — exact calibration matches <strong>refund the step</strong>. Avoid brittle frost fractures.
+            </p>
+            <button id="btnStart" class="btn btn-start">START SIMULATION</button>
           </div>
-          <button id="btnStart" class="btn btn-start">START SIMULATION</button>
         </div>
-      </div>
 
-      <div id="toast" class="toast" aria-live="polite"></div>
+        <div id="toast" class="toast" aria-live="polite"></div>
+      </div>
     </main>
+
+    <footer class="instructions-bar">
+      <div class="inst-items">
+        <span><strong>Drag</strong> brass thimble drum or click <strong>− / +</strong> to dial</span>
+        <span><strong>Exact Match</strong> refunds +1 move</span>
+        <span><strong>Space</strong> / Release Marble to roll</span>
+        <span>Steer clear of <strong>Brittle Frost Fractures</strong></span>
+      </div>
+      <button id="btnFooterRetry" class="btn btn-secondary btn-sm" disabled>RETRY</button>
+    </footer>
   </div>
 
   <script src="game.js"></script>
