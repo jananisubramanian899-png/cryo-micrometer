@@ -58,7 +58,10 @@
       ]
     },
     {
-      name: "CRYO-CELL 02",
+      name: "HIGH-PRESSURE FINALE // 02",
+      isFinale: true,
+      hazardsActive: true,
+      movingFractures: true,
       moves: 9,
       spawn: { x: 96, y: 114 },
       goal: { x: 858, y: 256, r: 24 },
@@ -69,8 +72,8 @@
         { x: 804, y: 266, w: 112, h: 14, tilt: 0.0 }
       ],
       fractures: [
-        { x: 238, y: 248, w: 74, h: 10 },
-        { x: 502, y: 276, w: 80, h: 10 }
+        { x: 238, y: 248, w: 74, h: 10, moveAmp: 34, moveSpeed: 1.5, phase: 0 },
+        { x: 502, y: 276, w: 80, h: 10, moveAmp: 38, moveSpeed: 1.9, phase: Math.PI * 0.7 }
       ],
       valves: [
         {
@@ -267,16 +270,28 @@
     refunds = 0;
     elapsedSec = 0;
     hudFrozen = false;
+    // Clear transient state on vault load / retry
+    particles = [];
+    shakeTimer = 0;
+    toastTimer = 0;
+    toastEl.classList.remove("show");
+    heldKeys.clear();
     selectedValveId = null;
     draggingValve = null;
     platforms = v.platforms.map(p => ({ ...p }));
     const hazardsActive = v.hazardsActive !== false;
+    const isMoving = Boolean(v.movingFractures);
     fractures = v.fractures.map(f => ({
       ...f,
       shape: "rect",
+      baseX: f.x,
+      baseY: f.y,
+      moveAmp: isMoving ? (f.moveAmp || 0) : 0,
+      moveSpeed: isMoving ? (f.moveSpeed || 0) : 0,
+      phase: f.phase || 0,
       position: { x: f.x, y: f.y },
-      startValue: hazardsActive ? "armed" : "offline",
-      resetValue: hazardsActive ? "armed" : "offline",
+      startValue: hazardsActive ? (isMoving ? "moving" : "armed") : "offline",
+      resetValue: hazardsActive ? (isMoving ? "moving" : "armed") : "offline",
       broken: false,
       active: hazardsActive
     }));
@@ -465,6 +480,13 @@
     simTime += dt;
     if (state === "playing" || state === "rolling") {
       elapsedSec += dt;
+      // Move brittle frost fractures in Level 2 (high-pressure finale) only
+      for (const f of fractures) {
+        if (f.active && !f.broken && f.moveAmp > 0) {
+          f.x = f.baseX + Math.sin(simTime * f.moveSpeed + f.phase) * f.moveAmp;
+          f.position.x = f.x;
+        }
+      }
       updateHud();
     }
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
@@ -681,6 +703,18 @@
         ctx.textAlign = "center";
         ctx.fillText("HAZARD OFFLINE", f.x + f.w / 2, f.y + f.h + 10);
       } else {
+        if (f.moveAmp > 0) {
+          // Draw dashed patrol rail for moving fractures in Level 2
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 107, 122, 0.32)";
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(f.baseX - f.moveAmp, f.y + f.h / 2);
+          ctx.lineTo(f.baseX + f.w + f.moveAmp, f.y + f.h / 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
         ctx.strokeStyle = "#ff6b7a";
         ctx.lineWidth = 1.5;
