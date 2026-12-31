@@ -6,6 +6,8 @@
   const hudMoves = document.getElementById("hudMoves");
   const hudRefunds = document.getElementById("hudRefunds");
   const hudMatched = document.getElementById("hudMatched");
+  const hudProgress = document.getElementById("hudProgress");
+  const hudTime = document.getElementById("hudTime");
   const btnRelease = document.getElementById("btnRelease");
   const btnReset = document.getElementById("btnReset");
   const btnFooterRetry = document.getElementById("btnFooterRetry");
@@ -198,6 +200,8 @@
   let dragStartValue = 0;
   let toastTimer = 0;
   let simTime = 0;
+  let elapsedSec = 0;
+  let hudFrozen = false;
   let lastTs = 0;
   let shakeTimer = 0;
 
@@ -261,6 +265,8 @@
     const v = VAULTS[idx];
     moves = v.moves;
     refunds = 0;
+    elapsedSec = 0;
+    hudFrozen = false;
     selectedValveId = null;
     draggingValve = null;
     platforms = v.platforms.map(p => ({ ...p }));
@@ -338,11 +344,19 @@
   window.g1392VerifyReset = verifyResetSnapshot;
 
   function updateHud() {
+    if (hudFrozen) return;
     const matchedCount = valves.filter(v => v.value === v.target).length;
-    hudVault.textContent = `VAULT 0${vaultIndex + 1} / 0${VAULTS.length}`;
+    const ratio = valves.length ? matchedCount / valves.length : 0;
+    const delivered = state === "won" || state === "complete";
+    const progressPct = delivered ? 100 : Math.round(ratio * 80);
+    hudVault.textContent = VAULTS[vaultIndex].isTutorial
+      ? `TUTORIAL 0${vaultIndex + 1} / 0${VAULTS.length}`
+      : `VAULT 0${vaultIndex + 1} / 0${VAULTS.length}`;
     hudMoves.textContent = String(moves);
     hudRefunds.textContent = String(refunds);
     hudMatched.textContent = `${matchedCount}/${valves.length}`;
+    hudProgress.textContent = `${progressPct}%`;
+    hudTime.textContent = `${elapsedSec.toFixed(1)}s`;
   }
 
   function adjustValve(valve, delta) {
@@ -428,6 +442,8 @@
   function winVault() {
     if (state !== "rolling") return;
     state = "won";
+    updateHud();
+    hudFrozen = true;
     marble.active = false;
     spawnParticles(goal.x, goal.y, 30, "#5ef2b6", 170);
     if (vaultIndex + 1 < VAULTS.length) {
@@ -445,6 +461,10 @@
 
   function update(dt) {
     simTime += dt;
+    if (state === "playing" || state === "rolling") {
+      elapsedSec += dt;
+      updateHud();
+    }
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
 
     if (toastTimer > 0) {
