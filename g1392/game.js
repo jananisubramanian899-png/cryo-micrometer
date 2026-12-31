@@ -22,6 +22,15 @@
   const H = 540;
   const CONSOLE_Y = 348;
 
+  // Separate constraint object for Level 2 (high-pressure finale) only
+  const LEVEL2_FINALE_CONSTRAINT = {
+    id: "moving-fracture-cycle",
+    appliesToVaultIndex: 1,
+    active: true,
+    safeMarginPx: 12,
+    note: "In Level 2, brittle frost fractures oscillate horizontally; players must time marble release to clear the moving gap."
+  };
+
   // Vault definitions laid out for the 960x540 logical coordinate space
   const VAULTS = [
     {
