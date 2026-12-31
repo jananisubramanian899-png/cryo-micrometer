@@ -215,6 +215,7 @@
   let elapsedSec = 0;
   let hazardCycleTime = 0;
   let hudFrozen = false;
+  let resultShown = false;
   let lastTs = 0;
   let shakeTimer = 0;
 
@@ -281,6 +282,7 @@
     elapsedSec = 0;
     hazardCycleTime = 0;
     hudFrozen = false;
+    resultShown = false;
     // Clear transient state on vault load / retry
     particles = [];
     shakeTimer = 0;
@@ -456,6 +458,8 @@
   }
 
   function failVault(reason) {
+    if (resultShown) return;
+    resultShown = true;
     state = "lost";
     updateHud();
     hudFrozen = true;
@@ -469,7 +473,18 @@
   }
 
   function winVault() {
-    if (state !== "rolling") return;
+    if (state !== "rolling" || resultShown) return;
+    // Final victory check: require every mandatory condition
+    const missing = [];
+    if (!valves.every(v => v.value === v.target)) missing.push("not all frost-valve bridges matched exactly");
+    if (!canReleaseByClearance) missing.push("rail clearance narrower than marble diameter");
+    if (fractures.some(f => f.broken)) missing.push("a brittle frost fracture shattered");
+    if (moves < 0) missing.push("move budget exceeded");
+    if (missing.length > 0) {
+      failVault(`Near win rejected: ${missing.join("; ")}.`);
+      return;
+    }
+    resultShown = true;
     state = "won";
     updateHud();
     hudFrozen = true;
