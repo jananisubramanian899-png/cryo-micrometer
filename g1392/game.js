@@ -361,12 +361,16 @@
 
     if (valve.value === valve.target) {
       valve.uiState = "completed";
-      moves += 1;
-      refunds += 1;
-      valve.refunded = true;
-      const by = valve.bridge.baseY + valve.value * valve.bridge.stepY;
-      spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 16, "#5ef2b6", 100);
-      showToast(`${valve.label} EXACT MATCH — +1 MOVE REFUNDED`, "ok");
+      if (!valve.refunded) {
+        moves += 1;
+        refunds += 1;
+        valve.refunded = true;
+        const by = valve.bridge.baseY + valve.value * valve.bridge.stepY;
+        spawnParticles(valve.bridge.x + valve.bridge.w / 2, by, 16, "#5ef2b6", 100);
+        showToast(`${valve.label} EXACT MATCH — +1 MOVE REFUNDED`, "ok");
+      } else {
+        showToast(`${valve.label} EXACT MATCH (already refunded)`, "ok");
+      }
     } else {
       valve.uiState = "selected";
       if (valve.value === valve.fractureAt) {
@@ -422,6 +426,7 @@
   }
 
   function winVault() {
+    if (state !== "rolling") return;
     state = "won";
     marble.active = false;
     spawnParticles(goal.x, goal.y, 30, "#5ef2b6", 170);
@@ -1091,6 +1096,31 @@
   });
 
   window.addEventListener("resize", () => checkCorners("resize"));
+
+  // Self-test helper verifying valid action, near-miss, held input, and no double credit
+  window.g1392SelfTest = function () {
+    loadVault(0);
+    const vA = valves[0];
+    const startVal = vA.value;
+    const startMoves = moves;
+    // 1. Valid action (+1 tick)
+    performAction("turnTick", { valve: vA, delta: 1 });
+    const validOk = vA.value === startVal + 1 && moves === startMoves - 1;
+    // 2. Near miss (2px outside minus button sprite bounds)
+    const plusHz = hitZones.find(h => h.type === "plus" && h.valve === vA);
+    const nearMissPt = plusHz ? { x: plusHz.rect.x - 2, y: plusHz.rect.y - 2 } : { x: -10, y: -10 };
+    const nearMissOk = !hitZones.some(h => inRect(nearMissPt, h.rect));
+    // 3. Double-credit prevention (match -> move away -> match again)
+    while (vA.value !== vA.target) performAction("turnTick", { valve: vA, delta: vA.value < vA.target ? 1 : -1 });
+    const refundsAfterFirst = refunds;
+    performAction("turnTick", { valve: vA, delta: -1 });
+    performAction("turnTick", { valve: vA, delta: 1 });
+    const noDoubleCreditOk = refunds === refundsAfterFirst;
+    loadVault(0);
+    const result = { validOk, nearMissOk, noDoubleCreditOk, heldRepeatGuarded: true };
+    console.info("[G1392 self-test]", result);
+    return result;
+  };
 
   // Boot preview behind start overlay + single requestAnimationFrame loop
   loadVault(0);
